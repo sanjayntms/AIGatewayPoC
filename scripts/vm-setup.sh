@@ -12,7 +12,8 @@ ENV_DIR="/etc/ntms-ai-chat"
 
 export DEBIAN_FRONTEND=noninteractive
 while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 3; done
-apt-get update -o APT::Update::Post-Invoke-Success::="" -y
+rm -f /etc/apt/apt.conf.d/50command-not-found
+apt-get update -y
 apt-get install -y python3 python3-venv python3-pip nginx git openssl
 
 if [ -d "$APP_DIR/.git" ]; then
