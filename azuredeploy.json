@@ -21,14 +21,18 @@
     },
     "vmSize": {
       "type": "string",
-      "defaultValue": "Standard_B1s",
+      "defaultValue": "Standard_B2ats_v2",
       "allowedValues": [
+        "Standard_B2ats_v2",
+        "Standard_B2ls_v2",
+        "Standard_B2als_v2",
+        "Standard_B2s_v2",
         "Standard_B1s",
         "Standard_B1ms",
         "Standard_B2s"
       ],
       "metadata": {
-        "description": "Low-cost VM size (Standard_B1s recommended for PoC)."
+        "description": "Low-cost VM size (Standard_B2ats_v2 recommended for Gen2 & low cost)."
       }
     },
     "adminUsername": {
