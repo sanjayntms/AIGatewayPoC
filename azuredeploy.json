@@ -112,6 +112,19 @@
             }
           },
           {
+            "name": "AllowHTTPS",
+            "properties": {
+              "priority": 105,
+              "protocol": "Tcp",
+              "access": "Allow",
+              "direction": "Inbound",
+              "sourceAddressPrefix": "*",
+              "sourcePortRange": "*",
+              "destinationAddressPrefix": "*",
+              "destinationPortRange": "443"
+            }
+          },
+          {
             "name": "AllowSSH",
             "properties": {
               "priority": 110,

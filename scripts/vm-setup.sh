@@ -11,15 +11,25 @@ DATA_DIR="/var/lib/ntms-ai-chat"
 ENV_DIR="/etc/ntms-ai-chat"
 
 export DEBIAN_FRONTEND=noninteractive
+export HOME=/root
 while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 3; done
 rm -f /etc/apt/apt.conf.d/50command-not-found
 apt-get update -y
-apt-get install -y python3 python3-venv python3-pip nginx git openssl
+apt-get install -y python3 python3-venv python3-pip nginx git openssl curl
+
+# Add 2GB swapfile for CPU-only low-cost VMs (e.g., 1 GiB RAM)
+if [ ! -f /swapfile ]; then
+  fallocate -l 2G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
 
 if [ -d "$APP_DIR/.git" ]; then
-  git -C "$APP_DIR" fetch --all
-  git -C "$APP_DIR" checkout "$REPO_BRANCH"
-  git -C "$APP_DIR" pull origin "$REPO_BRANCH"
+  git -c safe.directory="$APP_DIR" -C "$APP_DIR" fetch --all
+  git -c safe.directory="$APP_DIR" -C "$APP_DIR" checkout "$REPO_BRANCH"
+  git -c safe.directory="$APP_DIR" -C "$APP_DIR" pull origin "$REPO_BRANCH"
 else
   rm -rf "$APP_DIR"
   git clone --branch "$REPO_BRANCH" --depth 1 "$REPO_URL" "$APP_DIR"
@@ -61,6 +71,14 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
+# Install Ollama (CPU-only) and pull lightweight qwen2.5:0.5b model
+if ! command -v ollama >/dev/null 2>&1; then
+  curl -fsSL https://ollama.com/install.sh | sh
+fi
+systemctl enable --now ollama
+sleep 3
+ollama pull qwen2.5:0.5b
+
 cat > /etc/nginx/sites-available/ntms-ai-chat <<'EOF'
 server {
     listen 80 default_server;
@@ -68,6 +86,26 @@ server {
     server_name _;
 
     client_max_body_size 4m;
+
+    # OpenAI-compatible endpoint for local Ollama (used by Azure AI Gateway custom provider)
+    location /v1/ {
+        proxy_pass http://127.0.0.1:11434/v1/;
+        proxy_http_version 1.1;
+        proxy_set_header Host 127.0.0.1:11434;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 300s;
+    }
+
+    # Azure OpenAI-compatible rewrite for local Direct Foundry testing
+    location /openai/deployments/ {
+        rewrite ^/openai/deployments/[^/]+/chat/completions$ /v1/chat/completions break;
+        proxy_pass http://127.0.0.1:11434;
+        proxy_http_version 1.1;
+        proxy_set_header Host 127.0.0.1:11434;
+        proxy_read_timeout 300s;
+    }
 
     location / {
         proxy_pass http://127.0.0.1:8000;
