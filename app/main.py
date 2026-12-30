@@ -197,7 +197,22 @@ def api_delete(kind: Literal["gateway", "direct"], profile_id: str, _: str = Dep
     return delete_profile(kind, profile_id)
 
 
-def _run_completion(mode: Literal["gateway", "direct"], messages: list[dict[str, str]], max_tokens: int) -> dict[str, Any]:
+def _client_ip(request: Request) -> str:
+    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if forwarded:
+        return forwarded
+    real_ip = (request.headers.get("x-real-ip") or "").strip()
+    if real_ip:
+        return real_ip
+    return request.client.host if request.client else ""
+
+
+def _run_completion(
+    mode: Literal["gateway", "direct"],
+    messages: list[dict[str, str]],
+    max_tokens: int,
+    client_ip: str = "",
+) -> dict[str, Any]:
     profile = get_active_profile(mode)
     if not profile:
         raise HTTPException(
@@ -227,11 +242,13 @@ def _run_completion(mode: Literal["gateway", "direct"], messages: list[dict[str,
         route_name = profile.get("name", "Direct Foundry")
 
     start = time.perf_counter()
+    extra_headers = {"X-Forwarded-For": client_ip, "X-Real-IP": client_ip} if client_ip else None
     try:
         completion = client.chat.completions.create(
             model=model,
             messages=messages,  # type: ignore[arg-type]
             max_tokens=max_tokens,
+            extra_headers=extra_headers,
         )
     except APIStatusError as exc:
         raise HTTPException(status_code=exc.status_code, detail=f"{mode.upper()} error: {exc.message}") from exc
@@ -259,16 +276,17 @@ def _run_completion(mode: Literal["gateway", "direct"], messages: list[dict[str,
 
 
 @app.post("/api/chat")
-def api_chat(payload: ChatRequest, _: str = Depends(require_user)) -> dict[str, Any]:
+def api_chat(payload: ChatRequest, request: Request, _: str = Depends(require_user)) -> dict[str, Any]:
     messages = [{"role": "system", "content": "You are the NTMS AI Assistant. Be clear, concise, and helpful."}]
     messages.extend({"role": m.role, "content": m.content} for m in payload.messages)
-    return _run_completion(payload.mode, messages, payload.max_tokens)
+    return _run_completion(payload.mode, messages, payload.max_tokens, client_ip=_client_ip(request))
 
 
 @app.post("/api/admin/test")
-def api_admin_test(payload: TestConnectionRequest, _: str = Depends(require_user)) -> dict[str, Any]:
+def api_admin_test(payload: TestConnectionRequest, request: Request, _: str = Depends(require_user)) -> dict[str, Any]:
     return _run_completion(
         payload.mode,
         [{"role": "user", "content": "Reply with the single word: OK"}],
         max_tokens=10,
+        client_ip=_client_ip(request),
     )
