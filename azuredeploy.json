@@ -235,7 +235,7 @@
         "autoUpgradeMinorVersion": true,
         "settings": {},
         "protectedSettings": {
-          "commandToExecute": "[concat('apt-get update -y && apt-get install -y git && rm -rf /opt/ntms-ai-chat && git clone --branch \"', parameters('repoBranch'), '\" --depth 1 \"', parameters('repoUrl'), '\" /opt/ntms-ai-chat && bash /opt/ntms-ai-chat/scripts/vm-setup.sh \"', parameters('repoUrl'), '\" \"', parameters('repoBranch'), '\" \"', parameters('webUsername'), '\" \"', parameters('webPassword'), '\"')]"
+          "commandToExecute": "[concat('while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 3; done && apt-get update -o APT::Update::Post-Invoke-Success::=\"\" -y && apt-get install -y git && rm -rf /opt/ntms-ai-chat && git clone --branch \"', parameters('repoBranch'), '\" --depth 1 \"', parameters('repoUrl'), '\" /opt/ntms-ai-chat && bash /opt/ntms-ai-chat/scripts/vm-setup.sh \"', parameters('repoUrl'), '\" \"', parameters('repoBranch'), '\" \"', parameters('webUsername'), '\" \"', parameters('webPassword'), '\"')]"
         }
       }
     }

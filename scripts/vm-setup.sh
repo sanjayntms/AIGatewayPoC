@@ -11,7 +11,8 @@ DATA_DIR="/var/lib/ntms-ai-chat"
 ENV_DIR="/etc/ntms-ai-chat"
 
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -y
+while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 3; done
+apt-get update -o APT::Update::Post-Invoke-Success::="" -y
 apt-get install -y python3 python3-venv python3-pip nginx git openssl
 
 if [ -d "$APP_DIR/.git" ]; then
