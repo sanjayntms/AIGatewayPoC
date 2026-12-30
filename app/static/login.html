@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NTMS AI Gateway — Sign In</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="login-body">
+  <div class="login-card">
+    <div class="brand-row center">
+      <div class="ntms-logo">NTMS</div>
+      <div>
+        <h1 class="login-title">NTMS AI Chat</h1>
+        <p class="login-sub">Azure AI Gateway &amp; Direct AI Foundry PoC</p>
+      </div>
+    </div>
+
+    <form id="login-form" class="login-form">
+      <label class="field">
+        <span>Username</span>
+        <input type="text" id="username" name="username" autocomplete="username" required autofocus />
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input type="password" id="password" name="password" autocomplete="current-password" required />
+      </label>
+      <div id="login-error" class="error-banner hidden"></div>
+      <button type="submit" class="btn-primary full-width" id="login-btn">Sign in</button>
+    </form>
+  </div>
+
+  <script>
+    const form = document.getElementById("login-form");
+    const errEl = document.getElementById("login-error");
+    const btn = document.getElementById("login-btn");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errEl.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Signing in...";
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("username").value.trim(),
+            password: document.getElementById("password").value,
+          }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.detail || "Invalid credentials");
+        }
+        window.location.href = "/";
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign in";
+      }
+    });
+  </script>
+</body>
+</html>

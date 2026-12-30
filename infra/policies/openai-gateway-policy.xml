@@ -1,0 +1,73 @@
+<policies>
+    <inbound>
+        <base />
+
+        <!-- 1. Content Safety guardrail: screen incoming prompts for harm categories & jailbreaks -->
+        <llm-content-safety backend-id="content-safety-backend" shield-prompt="true">
+            <categories output-type="FourSeverityLevels">
+                <category name="Hate" threshold="2" />
+                <category name="SelfHarm" threshold="2" />
+                <category name="Sexual" threshold="2" />
+                <category name="Violence" threshold="2" />
+            </categories>
+        </llm-content-safety>
+
+        <!-- 2. Token rate limiting & hourly quota per APIM subscription -->
+        <llm-token-limit
+            counter-key="@(context.Subscription.Id)"
+            tokens-per-minute="{{tokens-per-minute}}"
+            token-quota="{{token-quota}}"
+            token-quota-period="Hourly"
+            estimate-prompt-tokens="true"
+            remaining-tokens-header-name="X-RateLimit-Remaining-Tokens"
+            tokens-consumed-header-name="X-Tokens-Consumed" />
+
+        <!-- 3. Authenticate to Azure OpenAI using APIM System-Assigned Managed Identity -->
+        <authentication-managed-identity
+            resource="https://cognitiveservices.azure.com"
+            output-token-variable-name="msi-access-token"
+            ignore-error="false" />
+        <set-header name="Authorization" exists-action="override">
+            <value>@("Bearer " + (string)context.Variables["msi-access-token"])</value>
+        </set-header>
+        <!-- Remove client subscription key header before forwarding to Azure OpenAI -->
+        <set-header name="api-key" exists-action="delete" />
+
+        <!-- 4. Emit token usage metrics to Application Insights for FinOps & observability -->
+        <llm-emit-token-metric namespace="AIGatewayMetrics">
+            <dimension name="Subscription ID" />
+            <dimension name="API ID" />
+            <dimension name="Deployment" value="@(context.Request.MatchedParameters.GetValueOrDefault("deployment-id", "unknown"))" />
+        </llm-emit-token-metric>
+
+        <!-- 5. Route to load-balanced Azure OpenAI backend pool (Priority 1 -> Priority 2 failover) -->
+        <set-backend-service backend-id="aoai-backend-pool" />
+    </inbound>
+
+    <backend>
+        <!-- Retry across pool backends on 429 (rate limit) or 5xx errors; circuit breaker trips unhealthy endpoints -->
+        <retry condition="@(context.Response != null && (context.Response.StatusCode == 429 || context.Response.StatusCode >= 500))"
+               count="2"
+               interval="0"
+               first-fast-retry="true">
+            <set-variable name="attempt-count" value="@(context.Variables.GetValueOrDefault<int>("attempt-count", 0) + 1)" />
+            <forward-request buffer-request-body="true" />
+        </retry>
+    </backend>
+
+    <outbound>
+        <base />
+
+        <!-- Diagnostic headers for PoC verification -->
+        <set-header name="X-Gateway-Attempts" exists-action="override">
+            <value>@(context.Variables.GetValueOrDefault<int>("attempt-count", 1).ToString())</value>
+        </set-header>
+    </outbound>
+
+    <on-error>
+        <base />
+        <set-header name="X-Gateway-Error-Source" exists-action="override">
+            <value>@(context.LastError?.Source ?? "unknown")</value>
+        </set-header>
+    </on-error>
+</policies>

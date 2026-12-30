@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NTMS AI Chat — Azure AI Gateway PoC</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <div class="brand-row">
+          <div class="ntms-logo">NTMS</div>
+          <div class="brand-text">
+            <span class="brand-name">NTMS AI</span>
+            <span class="brand-tag">Gateway PoC</span>
+          </div>
+        </div>
+        <button class="new-chat-btn" id="new-chat-btn" title="Start a new chat">
+          <span>+</span> New chat
+        </button>
+      </div>
+
+      <div class="sidebar-section-label">Recent</div>
+      <div class="chat-history" id="chat-history"></div>
+
+      <div class="sidebar-bottom">
+        <button class="sidebar-action" id="open-admin-btn">
+          <span>⚙</span> Admin Settings
+        </button>
+        <div class="user-footer">
+          <div class="user-pill">
+            <span class="user-avatar" id="user-avatar">A</span>
+            <span id="user-name">admin</span>
+          </div>
+          <button class="icon-btn" id="logout-btn" title="Sign out">⎋</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="toggle-sidebar-btn" title="Toggle sidebar">☰</button>
+          <div class="mode-switch" role="group" aria-label="Routing mode">
+            <button class="mode-pill active" data-mode="gateway" id="mode-gateway-btn">
+              <span class="dot gateway-dot"></span> AI Gateway
+            </button>
+            <button class="mode-pill" data-mode="direct" id="mode-direct-btn">
+              <span class="dot direct-dot"></span> Direct Foundry
+            </button>
+          </div>
+          <span class="active-profile-chip" id="active-profile-chip">Not configured</span>
+        </div>
+        <div class="topbar-right">
+          <button class="icon-btn" id="theme-toggle-btn" title="Toggle theme">◐</button>
+        </div>
+      </header>
+
+      <section class="chat-scroll" id="chat-scroll">
+        <!-- Gemini-style Welcome Screen -->
+        <div class="welcome-screen" id="welcome-screen">
+          <div class="gemini-sparkle">✦</div>
+          <h1 class="welcome-title">Hello, <span id="welcome-user">there</span></h1>
+          <p class="welcome-subtitle">
+            Powered by <strong>NTMS</strong> • Compare <strong>Azure AI Gateway</strong> vs <strong>Direct AI Foundry</strong> in real time.
+          </p>
+          <div class="starter-grid">
+            <button class="starter-card" data-prompt="Explain how Azure AI Gateway protects and routes LLM traffic in 3 bullet points.">
+              <span class="starter-icon">🛡️</span>
+              <span>How Azure AI Gateway governs LLM traffic</span>
+            </button>
+            <button class="starter-card" data-prompt="Compare routing via AI Gateway versus Direct Azure OpenAI calls for enterprise workloads.">
+              <span class="starter-icon">⚡</span>
+              <span>Compare AI Gateway vs Direct mode</span>
+            </button>
+            <button class="starter-card" data-prompt="Write a short Python snippet using the OpenAI SDK to call an Azure AI Gateway.">
+              <span class="starter-icon">💻</span>
+              <span>Python SDK snippet for AI Gateway</span>
+            </button>
+            <button class="starter-card" data-prompt="Summarize best practices for token rate limiting and multi-region LLM failover.">
+              <span class="starter-icon">🌐</span>
+              <span>Token limits &amp; failover best practices</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Messages -->
+        <div class="messages-container hidden" id="messages-container"></div>
+      </section>
+
+      <!-- Floating Pill Composer -->
+      <footer class="composer-wrap">
+        <form class="composer-box" id="composer-form">
+          <textarea
+            id="prompt-input"
+            rows="1"
+            placeholder="Ask NTMS AI anything..."
+            autocomplete="off"
+          ></textarea>
+          <div class="composer-actions">
+            <span class="composer-route-hint" id="composer-route-hint">Via AI Gateway</span>
+            <button type="submit" class="send-btn" id="send-btn" title="Send">➤</button>
+          </div>
+        </form>
+        <div class="composer-disclaimer">
+          NTMS Azure AI Gateway PoC • Configure endpoints &amp; keys in Admin Settings.
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Admin Settings Modal -->
+  <div class="modal-backdrop hidden" id="admin-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="brand-row">
+          <div class="ntms-logo small">NTMS</div>
+          <h2>Admin — Gateway &amp; Foundry Connections</h2>
+        </div>
+        <button class="icon-btn" id="close-admin-btn">✕</button>
+      </div>
+
+      <div class="admin-tabs">
+        <button class="tab-btn active" data-tab="gateway">AI Gateway Profiles</button>
+        <button class="tab-btn" data-tab="direct">Direct Foundry Profiles</button>
+      </div>
+
+      <!-- AI Gateway Tab -->
+      <div class="tab-panel" id="tab-gateway">
+        <div class="profile-list" id="gateway-profile-list"></div>
+        <form id="gateway-form" class="admin-form">
+          <input type="hidden" id="gw-id" />
+          <h3 id="gw-form-title">Add / Update AI Gateway</h3>
+          <div class="form-grid">
+            <label class="field">
+              <span>Profile Name</span>
+              <input type="text" id="gw-name" placeholder="e.g. ntmsaigw (Prod)" required />
+            </label>
+            <label class="field">
+              <span>Model Alias</span>
+              <input type="text" id="gw-model" placeholder="e.g. ntmsai/gpt-4o" required />
+            </label>
+          </div>
+          <label class="field">
+            <span>AI Gateway Base URL</span>
+            <input type="url" id="gw-url" placeholder="https://<name>.eastus-01.ai.gateway.azure.com/default/models/openai/v1" required />
+          </label>
+          <label class="field">
+            <span>API Key <small>(leave blank when editing to keep existing)</small></span>
+            <input type="password" id="gw-key" placeholder="Enter gateway API key" />
+          </label>
+          <div class="form-actions">
+            <button type="button" class="btn-secondary" id="gw-reset-btn">New Profile</button>
+            <button type="button" class="btn-secondary" id="gw-test-btn">Test Active Gateway</button>
+            <button type="submit" class="btn-primary">Save &amp; Activate</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Direct Foundry Tab -->
+      <div class="tab-panel hidden" id="tab-direct">
+        <div class="profile-list" id="direct-profile-list"></div>
+        <form id="direct-form" class="admin-form">
+          <input type="hidden" id="dir-id" />
+          <h3 id="dir-form-title">Add / Update Direct AI Foundry</h3>
+          <div class="form-grid">
+            <label class="field">
+              <span>Profile Name</span>
+              <input type="text" id="dir-name" placeholder="e.g. ntmsai Direct" required />
+            </label>
+            <label class="field">
+              <span>Deployment Name</span>
+              <input type="text" id="dir-deployment" placeholder="e.g. gpt-4o" required />
+            </label>
+          </div>
+          <div class="form-grid">
+            <label class="field">
+              <span>Azure OpenAI / Foundry Endpoint</span>
+              <input type="url" id="dir-endpoint" placeholder="https://ntmsai.openai.azure.com/" required />
+            </label>
+            <label class="field">
+              <span>API Version</span>
+              <input type="text" id="dir-version" value="2024-10-21" required />
+            </label>
+          </div>
+          <label class="field">
+            <span>API Key <small>(leave blank when editing to keep existing)</small></span>
+            <input type="password" id="dir-key" placeholder="Enter Azure OpenAI / Foundry key" />
+          </label>
+          <div class="form-actions">
+            <button type="button" class="btn-secondary" id="dir-reset-btn">New Profile</button>
+            <button type="button" class="btn-secondary" id="dir-test-btn">Test Active Direct</button>
+            <button type="submit" class="btn-primary">Save &amp; Activate</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="admin-status" class="status-banner hidden"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
