@@ -11,6 +11,7 @@ import secrets
 import time
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
@@ -213,7 +214,10 @@ def _run_completion(mode: Literal["gateway", "direct"], messages: list[dict[str,
         client = OpenAI(base_url=base_url, api_key=api_key, max_retries=0)
         route_name = profile.get("name", "AI Gateway")
     else:
-        endpoint = profile.get("endpoint", "").rstrip("/")
+        endpoint = profile.get("endpoint", "").strip().rstrip("/")
+        parsed = urlparse(endpoint)
+        if parsed.scheme and parsed.netloc:
+            endpoint = f"{parsed.scheme}://{parsed.netloc}"
         api_key = profile.get("api_key", "")
         model = profile.get("deployment", "")
         api_version = profile.get("api_version", "2024-10-21")
