@@ -5,6 +5,7 @@ REPO_URL="${1:-https://github.com/sanjayntms/AIGatewayPoC.git}"
 REPO_BRANCH="${2:-main}"
 WEB_USERNAME="${3:-admin}"
 WEB_PASSWORD="${4:-Ntms@2026!}"
+VM_FQDN="${5:-}"
 
 APP_DIR="/opt/ntms-ai-chat"
 DATA_DIR="/var/lib/ntms-ai-chat"
@@ -15,7 +16,7 @@ export HOME=/root
 while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 3; done
 rm -f /etc/apt/apt.conf.d/50command-not-found
 apt-get update -y
-apt-get install -y python3 python3-venv python3-pip nginx git openssl curl
+apt-get install -y python3 python3-venv python3-pip nginx git openssl curl certbot python3-certbot-nginx
 
 # Add 2GB swapfile for CPU-only low-cost VMs (e.g., 1 GiB RAM)
 if [ ! -f /swapfile ]; then
@@ -121,6 +122,9 @@ EOF
 
 rm -f /etc/nginx/sites-enabled/default
 ln -sf /etc/nginx/sites-available/ntms-ai-chat /etc/nginx/sites-enabled/ntms-ai-chat
+if [ -n "$VM_FQDN" ]; then
+  sed -i "s/server_name _;/server_name ${VM_FQDN};/" /etc/nginx/sites-available/ntms-ai-chat
+fi
 
 systemctl daemon-reload
 systemctl enable --now ntms-ai-chat
@@ -128,3 +132,7 @@ systemctl restart ntms-ai-chat
 nginx -t
 systemctl enable --now nginx
 systemctl restart nginx
+
+if [ -n "$VM_FQDN" ]; then
+  certbot --nginx -d "$VM_FQDN" --non-interactive --agree-tos -m "admin@${VM_FQDN}" --no-redirect || true
+fi

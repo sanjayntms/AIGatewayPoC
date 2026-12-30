@@ -239,7 +239,8 @@
       "name": "[concat(parameters('vmName'), '/SetupNtmsAiChat')]",
       "location": "[parameters('location')]",
       "dependsOn": [
-        "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]"
+        "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]",
+        "[resourceId('Microsoft.Network/publicIPAddresses', variables('publicIpName'))]"
       ],
       "properties": {
         "publisher": "Microsoft.Azure.Extensions",
@@ -248,7 +249,7 @@
         "autoUpgradeMinorVersion": true,
         "settings": {},
         "protectedSettings": {
-          "commandToExecute": "[concat('while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 3; done && rm -f /etc/apt/apt.conf.d/50command-not-found && apt-get update -y && apt-get install -y git && rm -rf /opt/ntms-ai-chat && git clone --branch \"', parameters('repoBranch'), '\" --depth 1 \"', parameters('repoUrl'), '\" /opt/ntms-ai-chat && bash /opt/ntms-ai-chat/scripts/vm-setup.sh \"', parameters('repoUrl'), '\" \"', parameters('repoBranch'), '\" \"', parameters('webUsername'), '\" \"', parameters('webPassword'), '\"')]"
+          "commandToExecute": "[concat('while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 3; done && rm -f /etc/apt/apt.conf.d/50command-not-found && apt-get update -y && apt-get install -y git && rm -rf /opt/ntms-ai-chat && git clone --branch \"', parameters('repoBranch'), '\" --depth 1 \"', parameters('repoUrl'), '\" /opt/ntms-ai-chat && bash /opt/ntms-ai-chat/scripts/vm-setup.sh \"', parameters('repoUrl'), '\" \"', parameters('repoBranch'), '\" \"', parameters('webUsername'), '\" \"', parameters('webPassword'), '\" \"', reference(resourceId('Microsoft.Network/publicIPAddresses', variables('publicIpName'))).dnsSettings.fqdn, '\"')]"
         }
       }
     }
